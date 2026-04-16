@@ -1,0 +1,25 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+*.log
+appsettings.Development.json
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Secrets
+*.env
+.env
+secrets.json
+
+# Docker
+.docker/
+
+# IDE
+.idea/
+*.swp
