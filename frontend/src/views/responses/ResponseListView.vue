@@ -21,6 +21,10 @@ const tenantId = computed(() => authStore.tenantId ?? '')
 const selectedResponse = ref<Record<string, unknown> | null>(null)
 const showDetail = ref(false)
 
+const searchField = ref('')
+const searchValue = ref('')
+const isSearching = ref(false)
+
 onMounted(async () => {
   await Promise.all([
     responseStore.fetchByForm(formId),
@@ -34,6 +38,19 @@ onMounted(async () => {
 onUnmounted(() => {
   if (tenantId.value) disconnect(tenantId.value)
 })
+
+async function runSearch() {
+  if (!searchField.value || !searchValue.value) return
+  isSearching.value = true
+  await responseStore.search(formId, searchField.value, searchValue.value)
+}
+
+async function clearSearch() {
+  searchField.value = ''
+  searchValue.value = ''
+  isSearching.value = false
+  await responseStore.fetchByForm(formId)
+}
 
 function viewResponse(data: Record<string, unknown>) {
   selectedResponse.value = data
@@ -53,6 +70,43 @@ function viewResponse(data: Record<string, unknown>) {
       </h1>
       <el-badge :value="responseStore.responses.length" type="primary" />
     </div>
+
+    <!-- Search bar (Wildcard Index query) -->
+    <el-card style="margin-bottom: 16px">
+      <template #header>
+        <span>Search Responses</span>
+        <el-tag v-if="isSearching" size="small" type="warning" style="margin-left: 8px">Filtered</el-tag>
+      </template>
+      <el-row :gutter="12" style="align-items: flex-end">
+        <el-col :span="8">
+          <div style="font-size: 12px; color: var(--el-text-color-secondary); margin-bottom: 4px">Field</div>
+          <el-select v-model="searchField" placeholder="Select field" clearable style="width: 100%">
+            <el-option
+              v-for="field in form?.fields ?? []"
+              :key="field.key"
+              :label="field.label"
+              :value="field.key"
+            />
+          </el-select>
+        </el-col>
+        <el-col :span="10">
+          <div style="font-size: 12px; color: var(--el-text-color-secondary); margin-bottom: 4px">Value</div>
+          <el-input
+            v-model="searchValue"
+            placeholder="Search value..."
+            @keyup.enter="runSearch"
+            clearable
+          />
+        </el-col>
+        <el-col :span="6" style="display: flex; gap: 8px">
+          <el-button type="primary" @click="runSearch" :disabled="!searchField || !searchValue">
+            <el-icon><Search /></el-icon>
+            Search
+          </el-button>
+          <el-button v-if="isSearching" @click="clearSearch">Clear</el-button>
+        </el-col>
+      </el-row>
+    </el-card>
 
     <el-table
       :data="responseStore.responses"
@@ -88,7 +142,7 @@ function viewResponse(data: Record<string, unknown>) {
 
     <el-empty
       v-if="!responseStore.loading && responseStore.responses.length === 0"
-      description="No responses yet. Share the form link to start collecting data."
+      :description="isSearching ? 'No responses match your search.' : 'No responses yet. Share the form link to start collecting data.'"
     />
 
     <el-dialog v-model="showDetail" title="Response Detail" width="500px">

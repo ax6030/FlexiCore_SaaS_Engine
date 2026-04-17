@@ -1,4 +1,5 @@
 using FlexiCore.Domain.Entities;
+using MongoDB.Bson;
 using MongoDB.Driver;
 
 namespace FlexiCore.Infrastructure.MongoDB;
@@ -37,6 +38,16 @@ public class MongoDbContext
             .Descending(r => r.SubmittedAt);
         await FormResponses.Indexes.CreateOneAsync(
             new CreateIndexModel<FormResponse>(responseIndex));
+
+        // Wildcard Index: tenantId + formId + data.$** (dynamic field queries)
+        var wildcardKey = new BsonDocument
+        {
+            { "tenantId", 1 },
+            { "formId", 1 },
+            { "data.$**", 1 }
+        };
+        await FormResponses.Indexes.CreateOneAsync(
+            new CreateIndexModel<FormResponse>(wildcardKey));
 
         // tenants: email (unique)
         var tenantEmailIndex = Builders<Tenant>.IndexKeys.Ascending(t => t.Email);

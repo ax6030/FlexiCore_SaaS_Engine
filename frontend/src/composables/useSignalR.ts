@@ -1,5 +1,6 @@
 import { onUnmounted } from 'vue'
 import * as signalR from '@microsoft/signalr'
+import { ElNotification } from 'element-plus'
 import { useAuthStore } from '../stores/auth'
 import { useResponseStore } from '../stores/response'
 import type { FormResponse } from '../types/form'
@@ -22,6 +23,13 @@ export function useSignalR() {
 
     connection.on('NewResponse', (response: FormResponse) => {
       responseStore.addResponse(response)
+      ElNotification({
+        title: 'New Response',
+        message: `Submitted at ${new Date(response.submittedAt).toLocaleTimeString()}`,
+        type: 'success',
+        duration: 4000,
+        position: 'bottom-right',
+      })
     })
 
     await connection.start()

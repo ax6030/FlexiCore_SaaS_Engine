@@ -20,6 +20,15 @@ public class ResponseController : ControllerBase
     public async Task<IActionResult> GetByForm(string formId) =>
         Ok(await _mediator.Send(new GetFormResponsesQuery(TenantId, formId)));
 
+    [HttpGet("forms/{formId}/responses/search")]
+    public async Task<IActionResult> Search(string formId, [FromQuery] string field, [FromQuery] string value)
+    {
+        if (string.IsNullOrWhiteSpace(field) || string.IsNullOrWhiteSpace(value))
+            return BadRequest("Query params 'field' and 'value' are required.");
+        var results = await _mediator.Send(new SearchResponsesQuery(TenantId, formId, field, value));
+        return Ok(results);
+    }
+
     [HttpGet("responses/{respId}")]
     public async Task<IActionResult> GetById(string respId)
     {

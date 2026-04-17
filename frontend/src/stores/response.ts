@@ -21,5 +21,15 @@ export const useResponseStore = defineStore('response', () => {
     responses.value.unshift(response)
   }
 
-  return { responses, loading, fetchByForm, addResponse }
+  async function search(formId: string, field: string, value: string) {
+    loading.value = true
+    try {
+      const res = await responseApi.search(formId, field, value)
+      responses.value = res.data
+    } finally {
+      loading.value = false
+    }
+  }
+
+  return { responses, loading, fetchByForm, addResponse, search }
 })
