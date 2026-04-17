@@ -1,0 +1,91 @@
+pipeline {
+    agent any
+
+    environment {
+        DOTNET_VERSION = '10.0'
+        NODE_VERSION   = '22'
+        MONGO_URI      = 'mongodb://localhost:27017'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Build') {
+            steps {
+                sh 'dotnet restore FlexiCore.slnx'
+                sh 'dotnet build FlexiCore.slnx --no-restore --configuration Release'
+            }
+        }
+
+        stage('Unit Tests') {
+            steps {
+                sh '''
+                    dotnet test tests/FlexiCore.UnitTests/FlexiCore.UnitTests.csproj \
+                        --no-build --configuration Release \
+                        --logger "trx;LogFileName=unit-results.trx" \
+                        --collect:"XPlat Code Coverage"
+                '''
+            }
+            post {
+                always {
+                    junit 'tests/FlexiCore.UnitTests/**/*.trx'
+                }
+            }
+        }
+
+        stage('Integration Tests') {
+            steps {
+                sh '''
+                    dotnet test tests/FlexiCore.IntegrationTests/FlexiCore.IntegrationTests.csproj \
+                        --no-build --configuration Release \
+                        --logger "trx;LogFileName=integration-results.trx"
+                '''
+            }
+            post {
+                always {
+                    junit 'tests/FlexiCore.IntegrationTests/**/*.trx'
+                }
+            }
+        }
+
+        stage('Frontend TypeScript Check') {
+            steps {
+                dir('frontend') {
+                    sh 'npm ci'
+                    sh 'npx vue-tsc --noEmit'
+                }
+            }
+        }
+
+        stage('OWASP Dependency-Check') {
+            steps {
+                dependencyCheck(
+                    additionalArguments: '--project FlexiCore --exclude "**/frontend/**" --enableRetired',
+                    odcInstallation: 'OWASP-Dependency-Check'
+                )
+            }
+            post {
+                always {
+                    dependencyCheckPublisher pattern: 'dependency-check-report.xml'
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            archiveArtifacts artifacts: '**/*.trx, **/coverage.cobertura.xml', allowEmptyArchive: true
+            cleanWs()
+        }
+        failure {
+            echo 'Build failed. Check test results and vulnerability report.'
+        }
+        success {
+            echo 'All stages passed successfully.'
+        }
+    }
+}
