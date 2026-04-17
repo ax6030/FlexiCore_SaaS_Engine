@@ -1,9 +1,11 @@
 using System.Text;
+using System.Text.Json.Serialization;
 using FlexiCore.Api.Hubs;
 using FlexiCore.Api.Middleware;
 using FlexiCore.Application.Auth.Commands;
 using FlexiCore.Infrastructure;
 using FlexiCore.Infrastructure.MongoDB;
+using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 
@@ -47,9 +49,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
+builder.Services.AddValidatorsFromAssembly(typeof(RegisterCommand).Assembly);
+
 builder.Services.AddAuthorization();
 builder.Services.AddSignalR();
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 

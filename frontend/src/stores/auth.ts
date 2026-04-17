@@ -2,6 +2,15 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import axios from 'axios'
 
+function decodeJwt(token: string): Record<string, unknown> {
+  try {
+    const base64 = (token.split('.')[1] ?? '').replace(/-/g, '+').replace(/_/g, '/')
+    return JSON.parse(atob(base64))
+  } catch {
+    return {}
+  }
+}
+
 export const useAuthStore = defineStore('auth', () => {
   const accessToken = ref<string | null>(localStorage.getItem('accessToken'))
   const refreshToken = ref<string | null>(localStorage.getItem('refreshToken'))
@@ -22,8 +31,13 @@ export const useAuthStore = defineStore('auth', () => {
     const res = await axios.post('/api/auth/login', { email, password })
     accessToken.value = res.data.accessToken
     refreshToken.value = res.data.refreshToken
+
+    const payload = decodeJwt(res.data.accessToken)
+    tenantId.value = (payload['tenantId'] as string) ?? null
+
     localStorage.setItem('accessToken', res.data.accessToken)
     localStorage.setItem('refreshToken', res.data.refreshToken)
+    if (tenantId.value) localStorage.setItem('tenantId', tenantId.value)
   }
 
   function logout() {

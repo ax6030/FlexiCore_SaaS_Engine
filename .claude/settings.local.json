@@ -9,7 +9,8 @@
       "Bash(dotnet build *)",
       "Bash(dotnet test *)",
       "Bash(npm create *)",
-      "Bash(npm install *)"
+      "Bash(npm install *)",
+      "Bash(npm run *)"
     ]
   }
 }
