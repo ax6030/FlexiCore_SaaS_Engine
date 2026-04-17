@@ -10,6 +10,7 @@ namespace FlexiCore.IntegrationTests;
 public class FormApiIntegrationTests : IClassFixture<FlexiCoreWebApplicationFactory>, IAsyncLifetime
 {
     private readonly HttpClient _client;
+    private readonly FlexiCoreWebApplicationFactory _factory;
     private readonly IMongoDatabase _db;
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
 
@@ -19,6 +20,7 @@ public class FormApiIntegrationTests : IClassFixture<FlexiCoreWebApplicationFact
 
     public FormApiIntegrationTests(FlexiCoreWebApplicationFactory factory)
     {
+        _factory = factory;
         _client = factory.CreateClient();
         _client.DefaultRequestHeaders.Host = $"{TenantId}.app.test";
 
@@ -28,28 +30,32 @@ public class FormApiIntegrationTests : IClassFixture<FlexiCoreWebApplicationFact
 
     public async Task InitializeAsync()
     {
-        // Register tenant and get JWT
-        await _client.PostAsJsonAsync("/api/auth/register", new
+        var regResp = await _client.PostAsJsonAsync("/api/auth/register", new
         {
             TenantId,
             Name = "Integration Tenant",
             Email,
             Password
         });
+        var regBody = await regResp.Content.ReadAsStringAsync();
 
         var loginResp = await _client.PostAsJsonAsync("/api/auth/login", new { Email, Password });
-        if (!loginResp.IsSuccessStatusCode) return;
+        var loginBody = await loginResp.Content.ReadAsStringAsync();
 
-        var loginBody = await loginResp.Content.ReadFromJsonAsync<JsonElement>();
-        var token = loginBody.GetProperty("accessToken").GetString();
+        if (!loginResp.IsSuccessStatusCode)
+            throw new InvalidOperationException(
+                $"Login failed {loginResp.StatusCode}. Register: {regResp.StatusCode} {regBody}. Login: {loginBody}");
+
+        var loginJson = JsonDocument.Parse(loginBody).RootElement;
+        var token = loginJson.GetProperty("accessToken").GetString();
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
     }
 
     public async Task DisposeAsync()
     {
-        await _db.DropCollectionAsync("FormDefinitions");
-        await _db.DropCollectionAsync("FormResponses");
-        await _db.DropCollectionAsync("Tenants");
+        await _db.DropCollectionAsync("form_definitions");
+        await _db.DropCollectionAsync("form_responses");
+        await _db.DropCollectionAsync("tenants");
     }
 
     [Fact]
@@ -103,13 +109,13 @@ public class FormApiIntegrationTests : IClassFixture<FlexiCoreWebApplicationFact
         var formId = form.GetProperty("id").GetString();
 
         // Publish
-        var publishResp = await _client.PatchAsync(
+        var publishResp = await _client.PostAsync(
             $"/api/forms/{formId}/publish",
             JsonContent.Create(new { isPublished = true }));
         Assert.Equal(HttpStatusCode.OK, publishResp.StatusCode);
 
         // Submit (public endpoint — no auth header)
-        var publicClient = new HttpClient { BaseAddress = _client.BaseAddress };
+        var publicClient = _factory.CreateClient();
         publicClient.DefaultRequestHeaders.Host = $"{TenantId}.app.test";
         var submitResp = await publicClient.PostAsJsonAsync($"/api/public/forms/{formId}/submit", new
         {
